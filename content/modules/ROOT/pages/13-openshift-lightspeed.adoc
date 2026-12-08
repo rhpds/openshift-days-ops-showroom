@@ -112,6 +112,7 @@ You should see all pods `Running`:
 
 ----
 NAME                                                              READY   STATUS    RESTARTS        AGE
+lightspeed-agentic-operator-controller-manager-xxxxx             1/1     Running   0               3m
 lightspeed-app-server-xxxxx                                      2/2     Running   0               3m
 lightspeed-console-plugin-xxxxx                                  1/1     Running   0               3m
 lightspeed-operator-controller-manager-xxxxx                     1/1     Running   0               83m
