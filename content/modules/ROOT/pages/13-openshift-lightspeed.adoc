@@ -20,7 +20,7 @@ In this module, you'll configure OpenShift Lightspeed and use it to understand O
 
 === Prerequisites
 
-The OpenShift Lightspeed Operator has been pre-installed on your cluster. However, to be fully operational, OpenShift Lightspeed must be connected to an LLM provider. In this module, you'll also create the configuration necessary to enable this connection.
+The OpenShift Lightspeed Operator has been pre-installed on your cluster and pre-configured with a connection to an LLM provider, so Lightspeed is already running and ready to use. In this module, you'll verify the setup and then put Lightspeed to work.
 
 image::diagrams/13_lightspeed.png[OpenShift Lightspeed Architecture, align=center, link=self, window=blank]
 == Deploy OpenShift Lightspeed
@@ -42,9 +42,9 @@ image::ols-operator-installed.png[OpenShift Lightspeed Operator Installed, link=
 To switch namespace, use the dropdown at the top:
 
 image::ols-switch-namespace.png[Switch to openshift-lightspeed namespace, link=self, window=blank]
-=== Create the OLSConfig
+=== Verify the Lightspeed Configuration
 
-The operator is installed but needs configuration to connect to an LLM provider. OpenShift Lightspeed supports various model providers, including public cloud services (WatsonX, Azure OpenAI, OpenAI) and on-premise solutions (Red Hat OpenShift AI, RHEL AI). For this workshop, credentials for Red Hat's MaaS (Model as a Service) gateway have been pre-configured as a secret, providing access to the Claude Sonnet 5.5 model.
+OpenShift Lightspeed supports various model providers, including public cloud services (WatsonX, Azure OpenAI, OpenAI) and on-premise solutions (Red Hat OpenShift AI, RHEL AI). For this workshop, Lightspeed has been pre-configured to use Red Hat's MaaS (Model as a Service) gateway, with credentials pre-configured as a secret providing access to the Claude Sonnet 5.5 model.
 
 Verify the credentials secret exists:
 
@@ -53,32 +53,11 @@ Verify the credentials secret exists:
 oc get secret rhoai-api-keys -n openshift-lightspeed
 ----
 
-Now create the OLSConfig to enable OpenShift Lightspeed:
+Now inspect the OLSConfig that connects OpenShift Lightspeed to the LLM provider:
 
-[source,bash,subs="+macros,+attributes",role=execute]
+[source,bash,role=execute]
 ----
-oc apply -f - <<EOF
-apiVersion: ols.openshift.io/v1alpha1
-kind: OLSConfig
-metadata:
-  name: cluster
-spec:
-  llm:
-    providers:
-      - name: red_hat_openshift_ai
-        type: rhoai_vllm
-        url: 'https://maas-rhdp.apps.maas.redhatworkshops.io/v1'
-        deploymentName: claude-sonnet-5-5-a46b
-        credentialsSecretRef:
-          name: rhoai-api-keys
-        models:
-          - name: claude-sonnet-5-5-a46b
-  ols:
-    defaultModel: claude-sonnet-5-5-a46b
-    defaultProvider: red_hat_openshift_ai
-    logLevel: DEBUG
-    introspectionEnabled: true
-EOF
+oc get olsconfig cluster -o yaml
 ----
 
 Key configuration parameters:
@@ -92,19 +71,21 @@ Key configuration parameters:
 * `spec.ols.defaultProvider` - Sets the default provider when multiple are configured
 * `spec.ols.introspectionEnabled` - When set to `true`, OpenShift Lightspeed automatically deploys an MCP server that allows users to query cluster resources to provide context-aware responses (Technology Preview in OpenShift 4.20)
 
-=== Wait for OpenShift Lightspeed to Initialize
+=== Verify Lightspeed is Ready
 
-The Lightspeed pods take 3-5 minutes to start while TLS certificates are generated and container images are pulled. This command waits for everything to be ready:
+Check the OLSConfig status:
 
-[source,bash,role="execute"]
+[source,bash,role=execute]
 ----
-echo "Waiting for Lightspeed to start (this takes 3-5 minutes)..."
-ELAPSED=0
-until oc get pods -n openshift-lightspeed -l app.kubernetes.io/component=application-server --no-headers 2>/dev/null | grep -q "2/2.*Running"; do
-  sleep 10; ELAPSED=$((ELAPSED+10))
-  [ $ELAPSED -ge 600 ] && echo "ERROR: Timed out after 10 minutes" && break
-done
-echo "Lightspeed is ready"
+oc get olsconfig cluster -o jsonpath='{.status.conditions}' | jq .
+----
+
+All conditions should show `"status": "True"` and `"message": "Ready"`, except `AgenticConsolePluginReady` and `AlertsAdapterReady` which require OpenShift 5.0 and are expected to be `False` on this cluster.
+
+Check the Lightspeed pods:
+
+[source,bash,role=execute]
+----
 oc get pods -n openshift-lightspeed
 ----
 
@@ -124,27 +105,18 @@ openshift-mcp-server-xxxxx                                       1/1     Running
 
 NOTE: The postgres pod may show 1 restart - this is normal during initial startup.
 
-Check the OLSConfig status:
-
-[source,bash,role=execute]
-----
-oc get olsconfig cluster -o jsonpath='{.status.conditions}' | jq .
-----
-
-All conditions should show `"status": "True"` and `"message": "Ready"`.
-
 == Using Lightspeed
 
 === Access OpenShift Lightspeed in the Web Console
 
-You may have been logged out of the console during the Lightspeed deployment. If so, log back in with:
+Log into the console with:
 
 * Username: `{openshift_cluster_admin_username}`
 * Password: `{openshift_cluster_admin_password}`
 
 TIP: If you see an authentication error when using Lightspeed, reload the **OCP Console** tab and try again.
 
-Once the OLSConfig is ready, the OpenShift Lightspeed chat button in the bottom right corner will now be functional:
+With the conditions verified, the OpenShift Lightspeed chat button in the bottom right corner is functional:
 
 image::ols-chat-button.png[Lightspeed chat button in bottom right, link=self, window=blank]
 Click the button to open the OpenShift Lightspeed chat window:
@@ -249,7 +221,7 @@ OpenShift Lightspeed provides AI-assisted operations directly in the console. By
 In this module, you:
 
 * Verified the OpenShift Lightspeed operator installation
-* Created an OLSConfig to connect to Red Hat MaaS (Claude Sonnet 5.5)
+* Verified the pre-configured OLSConfig connecting Lightspeed to Red Hat MaaS (Claude Sonnet 5.5)
 * Accessed the OpenShift Lightspeed chat interface
 * Used OpenShift Lightspeed to learn OpenShift concepts, generate configurations and troubleshoot issues
 
