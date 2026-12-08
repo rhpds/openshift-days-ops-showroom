@@ -44,13 +44,13 @@ To switch namespace, use the dropdown at the top:
 image::ols-switch-namespace.png[Switch to openshift-lightspeed namespace, link=self, window=blank]
 === Create the OLSConfig
 
-The operator is installed but needs configuration to connect to an LLM provider. OpenShift Lightspeed supports various model providers, including public cloud services (WatsonX, Azure OpenAI, OpenAI) and on-premise solutions (Red Hat OpenShift AI, RHEL AI). For this workshop, Azure OpenAI credentials have been pre-configured as a secret.
+The operator is installed but needs configuration to connect to an LLM provider. OpenShift Lightspeed supports various model providers, including public cloud services (WatsonX, Azure OpenAI, OpenAI) and on-premise solutions (Red Hat OpenShift AI, RHEL AI). For this workshop, credentials for Red Hat's MaaS (Model as a Service) gateway have been pre-configured as a secret, providing access to the Claude Sonnet 5.5 model.
 
 Verify the credentials secret exists:
 
 [source,bash,role=execute]
 ----
-oc get secret azure-api-keys -n openshift-lightspeed
+oc get secret rhoai-api-keys -n openshift-lightspeed
 ----
 
 Now create the OLSConfig to enable OpenShift Lightspeed:
@@ -65,17 +65,17 @@ metadata:
 spec:
   llm:
     providers:
-      - name: Azure
-        type: azure_openai
-        url: 'https://llm-gpt4-lightspeed.openai.azure.com/'
-        deploymentName: gpt-4
+      - name: red_hat_openshift_ai
+        type: rhoai_vllm
+        url: 'https://maas-rhdp.apps.maas.redhatworkshops.io/v1'
+        deploymentName: claude-sonnet-5-5-a46b
         credentialsSecretRef:
-          name: azure-api-keys
+          name: rhoai-api-keys
         models:
-          - name: gpt-4
+          - name: claude-sonnet-5-5-a46b
   ols:
-    defaultModel: gpt-4
-    defaultProvider: Azure
+    defaultModel: claude-sonnet-5-5-a46b
+    defaultProvider: red_hat_openshift_ai
     logLevel: DEBUG
     introspectionEnabled: true
 EOF
@@ -100,7 +100,7 @@ The Lightspeed pods take 3-5 minutes to start while TLS certificates are generat
 ----
 echo "Waiting for Lightspeed to start (this takes 3-5 minutes)..."
 ELAPSED=0
-until oc get pods -n openshift-lightspeed -l app.kubernetes.io/component=application-server --no-headers 2>/dev/null | grep -q "3/3.*Running"; do
+until oc get pods -n openshift-lightspeed -l app.kubernetes.io/component=application-server --no-headers 2>/dev/null | grep -q "2/2.*Running"; do
   sleep 10; ELAPSED=$((ELAPSED+10))
   [ $ELAPSED -ge 600 ] && echo "ERROR: Timed out after 10 minutes" && break
 done
@@ -111,11 +111,14 @@ oc get pods -n openshift-lightspeed
 You should see all pods `Running`:
 
 ----
-NAME                                                     READY   STATUS    RESTARTS        AGE
-lightspeed-app-server-xxxxx                              3/3     Running   0               3m
-lightspeed-console-plugin-xxxxx                          1/1     Running   0               3m
-lightspeed-operator-controller-manager-xxxxx              1/1     Running   0               83m
-lightspeed-postgres-server-xxxxx                         1/1     Running   1               3m
+NAME                                                              READY   STATUS    RESTARTS        AGE
+lightspeed-app-server-xxxxx                                      2/2     Running   0               3m
+lightspeed-console-plugin-xxxxx                                  1/1     Running   0               3m
+lightspeed-operator-controller-manager-xxxxx                     1/1     Running   0               83m
+lightspeed-otel-collector-xxxxx                                  2/2     Running   0               3m
+lightspeed-postgres-server-xxxxx                                 1/1     Running   1               3m
+lightspeed-rhokp-xxxxx                                           1/1     Running   0               3m
+openshift-mcp-server-xxxxx                                       1/1     Running   0               3m
 ----
 
 NOTE: The postgres pod may show 1 restart - this is normal during initial startup.
@@ -250,7 +253,7 @@ OpenShift Lightspeed provides AI-assisted operations directly in the console. By
 In this module, you:
 
 * Verified the OpenShift Lightspeed operator installation
-* Created an OLSConfig to connect to Azure OpenAI
+* Created an OLSConfig to connect to Red Hat MaaS (Claude Sonnet 5.5)
 * Accessed the OpenShift Lightspeed chat interface
 * Used OpenShift Lightspeed to learn OpenShift concepts, generate configurations and troubleshoot issues
 
