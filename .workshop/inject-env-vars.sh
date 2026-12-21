@@ -161,6 +161,8 @@ view_switcher:
 antora:
   name: openshift-days-ops-track
   version: main
+  modules:
+    - name: index
 
 tabs:
   - name: OCP Console
