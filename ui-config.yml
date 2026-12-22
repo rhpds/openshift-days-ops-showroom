@@ -11,6 +11,13 @@ view_switcher:
 antora:
   name: openshift-days-ops-track
   version: main
+  # Required by nookbag v0.4.0+ (shipped with showroom v1.12.0): the config
+  # schema rejects an antora block without a modules list. This workshop is a
+  # single ROOT module whose start page is index.html, so one entry named
+  # "index" keeps the panel loading ./www/openshift-days-ops-track/main/index.html
+  # exactly as before. The progress header is not rendered for type: showroom.
+  modules:
+    - name: index
 
 tabs:
   - name: OCP Console
